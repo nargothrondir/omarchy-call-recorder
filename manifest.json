@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "id": "illegalstudio.omarchy-call-recorder",
-  "name": "Call Recorder",
-  "version": "0.1.1",
-  "author": "illegalstudio",
+  "id": "nargothrondir.omarchy-call-recorder",
+  "name": "Voice Recorder",
+  "version": "0.2.0",
+  "author": "illegalstudio (upstream), nargothrondir (fork)",
   "license": "MIT",
-  "description": "Record microphone and desktop audio with live controls",
+  "description": "Always-visible recorder for voice notes and calls",
   "kinds": [
     "service",
     "bar-widget"
@@ -16,14 +16,15 @@
     "barWidget": "Panel.qml"
   },
   "barWidget": {
-    "displayName": "Call Recorder",
-    "description": "Live call recording controls and audio meters",
+    "displayName": "Voice Recorder",
+    "description": "Click to record or stop; right-click for settings",
     "category": "Audio",
     "allowMultiple": false,
     "defaultSection": "right",
     "defaults": {
       "microphone": "",
-      "desktopOutput": ""
+      "desktopOutput": "",
+      "recordDesktop": false
     },
     "schema": [
       {
@@ -39,6 +40,13 @@
         "label": "Desktop output",
         "defaultValue": "",
         "description": "Leave empty to follow the system output while recording."
+      },
+      {
+        "key": "recordDesktop",
+        "type": "boolean",
+        "label": "Include desktop audio",
+        "defaultValue": false,
+        "description": "If disabled, desktop audio starts muted."
       }
     ]
   }

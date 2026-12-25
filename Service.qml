@@ -8,11 +8,12 @@ Item {
   property var shell: null
   property var manifest: null
 
-  readonly property string pluginId: "illegalstudio.omarchy-call-recorder"
+  readonly property string pluginId: "nargothrondir.omarchy-call-recorder"
   readonly property string backendPath: Qt.resolvedUrl("recorder.py").toString().replace(/^file:\/\//, "")
 
   property string preferredMicrophone: ""
   property string preferredDesktopOutput: ""
+  property bool recordDesktop: false
   property var microphones: []
   property var desktopOutputs: []
   property string defaultMicrophone: ""
@@ -117,6 +118,7 @@ Item {
     var args = [backendPath, "record"]
     if (selected !== "") args.push("--microphone", selected)
     if (preferredDesktopOutput !== "") args.push("--desktop-output", preferredDesktopOutput)
+    if (!recordDesktop) args.push("--desktop-muted")
 
     errorText = ""
     outputPath = ""
@@ -128,7 +130,7 @@ Item {
     desktopHealthy = true
     desktopStatus = "Checking desktop audio route"
     microphoneMuted = false
-    desktopMuted = false
+    desktopMuted = !recordDesktop
     recordedMs = 0
     segmentStartedMs = 0
     starting = true
@@ -139,6 +141,12 @@ Item {
     recorderProc.command = args
     recorderProc.running = true
     return "starting"
+  }
+
+  function toggleRecording() {
+    if (starting || stopping || finalizing) return
+    if (recording) stopRecording()
+    else startRecording()
   }
 
   function sendCommand(command, value) {
@@ -305,9 +313,10 @@ Item {
   }
 
   IpcHandler {
-    target: "illegalstudio.omarchy-call-recorder"
+    target: "nargothrondir.omarchy-call-recorder"
 
     function start(): string { return root.startRecording() }
+    function toggle(): void { root.toggleRecording() }
     function open(): void { root.openPanel() }
     function stop(): void { root.stopRecording() }
     function pause(): void { if (!root.paused) root.togglePause() }

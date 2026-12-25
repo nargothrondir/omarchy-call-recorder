@@ -5,12 +5,15 @@ import qs.Ui
 
 Panel {
   id: root
-  moduleName: "illegalstudio.omarchy-call-recorder"
+  moduleName: "nargothrondir.omarchy-call-recorder"
   manageIpc: false
 
   readonly property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
   readonly property string configuredMicrophone: String(setting("microphone", "") || "")
   readonly property string configuredDesktopOutput: String(setting("desktopOutput", "") || "")
+  readonly property bool configuredRecordDesktop: setting("recordDesktop", false) === true
+  readonly property bool busy: !!service && (service.starting || service.stopping || service.finalizing)
+  readonly property bool recording: !!service && service.recording
   readonly property color foreground: bar ? bar.foreground : Color.foreground
   readonly property color urgent: bar ? bar.urgent : Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.45)
@@ -28,6 +31,19 @@ Panel {
     property: "preferredDesktopOutput"
     value: root.configuredDesktopOutput
     when: root.service !== null
+  }
+
+  Binding {
+    target: root.service
+    property: "recordDesktop"
+    value: root.configuredRecordDesktop
+    when: root.service !== null
+  }
+
+  function toggleRecordDesktop() {
+    var next = Object.assign({}, settings, { recordDesktop: !configuredRecordDesktop })
+    settings = next
+    if (bar && bar.shell) bar.shell.updateEntryInline(moduleName, next)
   }
 
   function selectMicrophone(name) {
@@ -64,7 +80,7 @@ Panel {
     if (!visible && opened) close()
   }
 
-  visible: service ? service.visibleInBar : false
+  visible: true
   implicitWidth: visible ? button.implicitWidth : 0
   implicitHeight: visible ? button.implicitHeight : 0
 
@@ -72,13 +88,15 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.service && root.service.paused ? "" : ""
-    active: true
-    tooltipText: root.service
-      ? (root.service.paused ? "Call recording paused" : "Call recording")
-        + " · " + root.service.formatElapsed(root.service.elapsedSeconds)
-      : "Call recording"
-    onPressed: root.toggle()
+    text: root.service && root.service.paused ? "" : root.busy ? "󰔟" : root.recording ? "" : ""
+    active: root.recording || root.busy
+    labelText: root.recording && root.service ? root.service.formatElapsed(root.service.elapsedSeconds) : ""
+    tooltipText: !root.service ? "Recorder unavailable" : root.busy ? "Starting or saving recording"
+      : root.recording ? "Stop and save · Right-click for controls" : "Start recording · Right-click for settings"
+    onPressed: function(mouseButton) {
+      if (mouseButton === Qt.RightButton) root.toggle()
+      else if (mouseButton === Qt.LeftButton && root.service) root.service.toggleRecording()
+    }
   }
 
   KeyboardPanel {
@@ -112,19 +130,20 @@ Panel {
           id: heroHost
           width: parent.width
           implicitHeight: hero.implicitHeight
-          readonly property color iconColor: root.service && root.service.paused ? root.dim : root.urgent
+          readonly property color iconColor: root.recording || root.busy ? root.urgent : root.dim
 
           PanelHero {
             id: hero
             width: parent.width
-            title: "Call recording"
+            title: "Voice Recorder"
             meta: {
-              if (!root.service) return "Starting"
+              if (!root.service) return "Recorder unavailable"
               if (root.service.finalizing) return "Preparing MP3 (" + root.service.exportProgress + "%)"
               if (root.service.stopping) return "Saving recording"
               if (root.service.paused) return "Paused"
               if (root.service.starting) return "Starting"
-              return "Microphone + desktop audio"
+              if (!root.recording) return root.configuredRecordDesktop ? "Ready · Mic + desktop" : "Ready · Microphone only"
+              return root.service.desktopMuted ? "Microphone only" : "Microphone + desktop audio"
             }
             detail: root.service ? root.service.formatElapsed(root.service.elapsedSeconds) : "00:00"
             foreground: root.foreground
@@ -132,7 +151,7 @@ Panel {
             iconComponent: Component {
               Text {
                 textFormat: Text.PlainText
-                text: root.service && root.service.paused ? "" : ""
+                text: root.service && root.service.paused ? "" : root.recording ? "" : ""
                 color: heroHost.iconColor
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.display
@@ -148,8 +167,8 @@ Panel {
           id: microphonePicker
           width: parent.width
           label: "Microphone"
-          value: root.service ? root.service.currentMicrophone : ""
-          options: root.service ? root.service.microphones : []
+          value: root.service ? (root.recording ? root.service.currentMicrophone : root.configuredMicrophone) : ""
+          options: root.service ? (root.recording ? root.service.microphones : [{value: "", label: "Default microphone"}].concat(root.service.microphones)) : []
           foreground: root.foreground
           fontFamily: root.fontFamily
           onChanged: function(value) { root.selectMicrophone(value) }
@@ -178,13 +197,26 @@ Panel {
 
         PanelSeparator { foreground: root.foreground }
 
+        Button {
+          width: parent.width
+          visible: !root.recording && !root.busy
+          text: root.configuredRecordDesktop ? "Desktop audio: included" : "Desktop audio: off"
+          selected: root.configuredRecordDesktop
+          bordered: true
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+          onClicked: root.toggleRecordDesktop()
+        }
+
         PanelSectionHeader {
+          visible: root.recording
           text: "RECORDED LEVELS"
           foreground: root.foreground
           fontFamily: root.fontFamily
         }
 
         LevelMeter {
+          visible: root.recording
           label: "Microphone"
           level: root.service ? root.service.microphoneLevel : 0
           muted: root.service ? root.service.microphoneMuted : false
@@ -195,6 +227,7 @@ Panel {
         }
 
         LevelMeter {
+          visible: root.recording
           label: "Desktop audio"
           level: root.service ? root.service.desktopLevel : 0
           muted: root.service ? root.service.desktopMuted : false
@@ -207,6 +240,7 @@ Panel {
         PanelSeparator { foreground: root.foreground }
 
         Row {
+          visible: root.recording && !root.busy
           width: parent.width
           spacing: Style.space(8)
 
@@ -237,6 +271,7 @@ Panel {
           spacing: Style.space(8)
 
           Button {
+            visible: root.recording && !root.busy
             width: (parent.width - parent.spacing) / 2
             text: root.service && root.service.desktopMuted ? "Unmute desktop" : "Mute desktop"
             iconText: root.service && root.service.desktopMuted ? "󰖁" : "󰕾"
@@ -248,13 +283,13 @@ Panel {
           }
 
           Button {
-            width: (parent.width - parent.spacing) / 2
-            text: "Stop and save"
-            iconText: ""
+            width: root.recording ? (parent.width - parent.spacing) / 2 : parent.width
+            text: root.busy ? "Please wait" : root.recording ? "Stop and save" : "Start recording"
+            iconText: root.recording ? "" : ""
             bordered: true
             foreground: root.urgent
             fontFamily: root.fontFamily
-            onClicked: if (root.service) root.service.stopRecording()
+            onClicked: if (root.service && !root.busy) root.service.toggleRecording()
           }
         }
 
@@ -293,7 +328,7 @@ Panel {
 
         Text {
           width: parent.width
-          text: "p pause · m microphone · d desktop · s stop"
+          text: root.recording ? "p pause · m microphone · d desktop · s stop" : "Left-click record · Right-click settings"
           textFormat: Text.PlainText
           color: root.dim
           font.family: root.fontFamily

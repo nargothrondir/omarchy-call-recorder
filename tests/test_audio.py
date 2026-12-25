@@ -246,6 +246,12 @@ class AudioTests(unittest.TestCase):
         self.assertIn("error", [c.args[0] for c in events.call_args_list])
 
     def test_live_lifecycle_pause_mute_stop_and_finalization(self):
+        self.check_live_lifecycle(False)
+
+    def test_live_lifecycle_initial_desktop_muted(self):
+        self.check_live_lifecycle(True)
+
+    def check_live_lifecycle(self, desktop_muted):
         devices = {
             "microphones": [{"value": "synthetic", "label": "Synthetic microphone"}],
             "default_microphone": "synthetic", "default_desktop_output": "synthetic",
@@ -253,7 +259,7 @@ class AudioTests(unittest.TestCase):
         }
         with patch("recorder.audio_devices", return_value=devices), \
                 patch("recorder.Path.home", return_value=self.directory):
-            instance = Recorder("", "", "")
+            instance = Recorder("", "", "", desktop_muted=desktop_muted)
         self.output = instance.output_file
         instance.active_file = self.directory / "active.json"
         instance.lock_file = self.directory / "recorder.lock"
@@ -287,6 +293,9 @@ class AudioTests(unittest.TestCase):
                    (1.9, lambda: instance.set_muted("desktop", False)),
                    (2.2, lambda: instance.set_paused(True)),
                    (2.4, instance.stop)]
+
+        if desktop_muted:
+            actions.insert(0, (.2, lambda: instance.set_muted("desktop", False)))
 
         def controls():
             for seconds, action in actions:
@@ -325,6 +334,10 @@ class AudioTests(unittest.TestCase):
         self.assertGreater(duration, 1.7)
         self.assertLess(duration, 2.05, "Paused time must not become silence in the MP3")
         mixed = decode(self.output)
+        if desktop_muted:
+            desktop_track = decode(instance.artifacts["desktop"])
+            self.assertLess(amplitude(desktop_track, 880, .05, .1), .005)
+            self.assertGreater(amplitude(desktop_track, 880, .3, .08), .08)
         self.assertLess(amplitude(mixed, 440, .48), .005)
         self.assertGreater(amplitude(mixed, 880, .48), .08)
         self.assertGreater(amplitude(mixed, 440, 1.28), .08)

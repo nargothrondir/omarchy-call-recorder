@@ -29,9 +29,29 @@
 
 ---
 
-Plugin id: `illegalstudio.omarchy-call-recorder`.
+## Voice Recorder fork
+This fork preserves the MIT-licensed recorder from [illegalstudio](https://github.com/illegalstudio/omarchy-call-recorder).
+Plugin id: `nargothrondir.omarchy-call-recorder`.
 
-Start it from `Capture > Record call audio`. While recording, the red icon in
+Keep the original disabled when using this fork. Both use the same recording
+lock so there cannot be two simultaneous sessions. No existing recordings
+or upstream settings are deleted.
+
+For Arch/Omarchy, install the audio backend dependencies before enabling it:
+
+```sh
+sudo pacman -S --needed python-gobject gstreamer gst-plugins-base gst-plugins-good libpulse ffmpeg
+```
+
+* Left-click the persistent microphone widget to start; click again to stop/save.
+* Right-click for settings and the running session's controls.
+* Desktop audio starts muted by default; opt in before starting, or unmute it
+  during a recording. The separate desktop FLAC track is retained (silent while muted).
+* The widget stays visible when idle, during recording and during MP3 export.
+* CLI: `omarchy-shell nargothrondir.omarchy-call-recorder toggle`.
+
+
+While recording, the red icon in
 the right side of the bar opens controls for recorded audio levels, microphone
 and desktop output selection, pause, source muting, and stop.
 

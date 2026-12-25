@@ -186,7 +186,7 @@ def capture_branch(source, name, output):
 
 
 class Recorder:
-    def __init__(self, microphone, desktop_output, output_file):
+    def __init__(self, microphone, desktop_output, output_file, desktop_muted=False):
         self.devices = audio_devices()
         available = {item["value"] for item in self.devices["microphones"]}
         self.microphone = microphone if microphone in available else self.devices["default_microphone"]
@@ -215,7 +215,7 @@ class Recorder:
         self.timeline_stats = {}
         self.mix_result = None
         self.mic_muted = False
-        self.desktop_muted = False
+        self.desktop_muted = bool(desktop_muted)
         self.levels = {"miclevel": 0.0, "desktoplevel": 0.0}
         self.peak_levels = {"microphone": 0.0, "desktop": 0.0}
         self.desktop_active_samples = 0
@@ -576,12 +576,15 @@ class Recorder:
         Gst.init(None)
         self.acquire_lock()
         self.build_pipeline()
+        # Configure mute before the pipeline captures its first sample.
+        self.desktop_volume.set_property("mute", self.desktop_muted)
         result = self.pipeline.set_state(Gst.State.PLAYING)
         if result == Gst.StateChangeReturn.FAILURE:
             raise RuntimeError("GStreamer could not start the recording pipeline")
 
         self.write_active_file()
         self.record_route()
+        self.record_control("mute", channel="desktop", value=self.desktop_muted)
         emit(
             "ready",
             path=str(self.output_file),
@@ -657,7 +660,7 @@ class Recorder:
 def record(args):
     recorder = None
     try:
-        recorder = Recorder(args.microphone, args.desktop_output, args.output_file)
+        recorder = Recorder(args.microphone, args.desktop_output, args.output_file, args.desktop_muted)
 
         def request_stop(_signum, _frame):
             if recorder and recorder.loop:
@@ -681,6 +684,7 @@ def main():
     record_parser = subparsers.add_parser("record")
     record_parser.add_argument("--microphone", default="")
     record_parser.add_argument("--desktop-output", default="")
+    record_parser.add_argument("--desktop-muted", action="store_true", help="Start with desktop audio muted")
     record_parser.add_argument(
         "--output-file", default="",
         help="Use an explicit MP3 path instead of a dated recording folder",
