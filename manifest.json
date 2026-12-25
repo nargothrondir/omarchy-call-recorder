@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "nargothrondir.omarchy-call-recorder",
   "name": "Voice Recorder",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "illegalstudio (upstream), nargothrondir (fork)",
   "license": "MIT",
   "description": "Always-visible recorder for voice notes and calls",

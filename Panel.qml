@@ -88,7 +88,7 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.service && root.service.paused ? "" : root.busy ? "󰔟" : root.recording ? "" : ""
+    text: root.service && root.service.paused ? "" : root.busy ? "󰔟" : root.recording ? "" : "󰧔"
     active: root.recording || root.busy
     labelText: root.recording && root.service ? root.service.formatElapsed(root.service.elapsedSeconds) : ""
     tooltipText: !root.service ? "Recorder unavailable" : root.busy ? "Starting or saving recording"
@@ -151,7 +151,7 @@ Panel {
             iconComponent: Component {
               Text {
                 textFormat: Text.PlainText
-                text: root.service && root.service.paused ? "" : root.recording ? "" : ""
+                text: root.service && root.service.paused ? "" : root.recording ? "" : "󰧔"
                 color: heroHost.iconColor
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.display
@@ -285,7 +285,7 @@ Panel {
           Button {
             width: root.recording ? (parent.width - parent.spacing) / 2 : parent.width
             text: root.busy ? "Please wait" : root.recording ? "Stop and save" : "Start recording"
-            iconText: root.recording ? "" : ""
+            iconText: root.recording ? "" : "󰧔"
             bordered: true
             foreground: root.urgent
             fontFamily: root.fontFamily
